@@ -6,6 +6,15 @@
 import Foundation
 import OSLog
 
+/// Where the rendered audio is played.
+public enum AudioPlayerOutputMode: Equatable, Sendable {
+    /// An output audio unit (RemoteIO / default output). Lowest latency.
+    case audioUnit
+    /// An `AVSampleBufferAudioRenderer`, which takes part in AirPlay 2 (multi-room playback).
+    /// Audio is enqueued up to `maxBufferedSeconds` ahead of what is heard.
+    case sampleBufferRenderer(maxBufferedSeconds: Double)
+}
+
 public struct AudioPlayerConfiguration: Equatable {
     /// All pending items will be flushed when seeking a track if this is set to `true`
     let flushQueueOnSeek: Bool
@@ -26,13 +35,17 @@ public struct AudioPlayerConfiguration: Equatable {
     /// - note: Streams with gapless info (MP4, ALAC, MP3 with a LAME tag) are always trimmed exactly.
     let assumeEncoderDelay: Bool
 
+    /// Where the rendered audio is played
+    let outputMode: AudioPlayerOutputMode
+
     public static let `default` = AudioPlayerConfiguration(flushQueueOnSeek: false,
                                                            bufferSizeInSeconds: 10,
                                                            secondsRequiredToStartPlaying: 1,
                                                            gracePeriodAfterSeekInSeconds: 0.5,
                                                            secondsRequiredToStartPlayingAfterBufferUnderrun: 7,
                                                            enableLogs: false,
-                                                           assumeEncoderDelay: false)
+                                                           assumeEncoderDelay: false,
+                                                           outputMode: .audioUnit)
     /// Initializes the configuration for the `AudioPlayer`
     ///
     /// Parameters are pre set for convenience
@@ -48,6 +61,7 @@ public struct AudioPlayerConfiguration: Equatable {
     ///   the silence their padding decodes to at the end. Enable it to play tracks gapless from servers that
     ///   transcode on the fly (Navidrome, Subsonic and the like) or from continuous mixes split into files.
     ///   A stream from another encoder can lose a few milliseconds at its start.
+    /// - parameter outputMode: Where the rendered audio is played
     ///
     public init(flushQueueOnSeek: Bool = true,
                 bufferSizeInSeconds: Double = 10,
@@ -55,7 +69,8 @@ public struct AudioPlayerConfiguration: Equatable {
                 gracePeriodAfterSeekInSeconds: Double = 0.5,
                 secondsRequiredToStartPlayingAfterBufferUnderrun: Int = 1,
                 enableLogs: Bool = true,
-                assumeEncoderDelay: Bool = false)
+                assumeEncoderDelay: Bool = false,
+                outputMode: AudioPlayerOutputMode = .audioUnit)
     {
         self.flushQueueOnSeek = flushQueueOnSeek
         self.bufferSizeInSeconds = bufferSizeInSeconds
@@ -64,6 +79,7 @@ public struct AudioPlayerConfiguration: Equatable {
         self.secondsRequiredToStartPlayingAfterBufferUnderrun = secondsRequiredToStartPlayingAfterBufferUnderrun
         self.enableLogs = enableLogs
         self.assumeEncoderDelay = assumeEncoderDelay
+        self.outputMode = outputMode
         Logger.isEnabled = enableLogs
     }
 
@@ -93,6 +109,7 @@ public struct AudioPlayerConfiguration: Equatable {
                                         gracePeriodAfterSeekInSeconds: gracePeriodAfterSeekInSeconds,
                                         secondsRequiredToStartPlayingAfterBufferUnderrun: secondsRequiredToStartPlayingAfterBufferUnderrun,
                                         enableLogs: enableLogs,
-                                        assumeEncoderDelay: assumeEncoderDelay)
+                                        assumeEncoderDelay: assumeEncoderDelay,
+                                        outputMode: outputMode)
     }
 }
