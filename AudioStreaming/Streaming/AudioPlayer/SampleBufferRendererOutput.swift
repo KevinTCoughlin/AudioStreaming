@@ -497,6 +497,14 @@ final class OrderedDelayedNotifier {
         lock.withLock { lastDeadline = .now() }
     }
 
+    /// Drops everything still pending without delivering it.
+    func cancelAllPending() {
+        lock.withLock {
+            pending.removeAll()
+            lastDeadline = .now()
+        }
+    }
+
     private func deliver(upTo time: DispatchTime) {
         dispatchPrecondition(condition: .onQueue(.main))
         let due: [() -> Void] = lock.withLock {

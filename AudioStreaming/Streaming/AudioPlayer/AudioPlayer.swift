@@ -202,6 +202,8 @@ open class AudioPlayer {
     private let rendererOutput: SampleBufferRendererOutput?
     /// Delays item change callbacks by the renderer output latency
     private let delegateNotifier = OrderedDelayedNotifier()
+    /// Delays metadata callbacks by the renderer output latency; dropped (not delivered) on discard
+    private let metadataNotifier = OrderedDelayedNotifier()
     /// Renderer output only: the item before `audioPlayingEntry`, still heard for a moment after the
     /// next one started rendering. Guarded by `playerContext.entriesLock`.
     private var previousPlayingEntry: AudioEntry?
@@ -1037,6 +1039,8 @@ open class AudioPlayer {
         rendererOutput.flush()
         playerContext.entriesLock.withLock { previousPlayingEntry = nil }
         delegateNotifier.deliverAllPending()
+        // metadata for audio that will never be heard must not reach the delegate
+        metadataNotifier.cancelAllPending()
     }
 
     /// Calls `block` on the main queue once the audio rendered so far is heard.
@@ -1228,9 +1232,15 @@ extension AudioPlayer: AudioStreamSourceDelegate {
     }
 
     public func metadataReceived(data: [String: String]) {
-        asyncOnMain { [weak self] in
+        let block = { [weak self] in
             guard let self = self else { return }
             self.delegate?.audioPlayerDidReadMetadata(player: self, metadata: data)
         }
+        guard let rendererOutput else {
+            asyncOnMain(block)
+            return
+        }
+        // the metadata belongs to audio that is only now being rendered, heard `bufferedSeconds` later
+        metadataNotifier.notify(after: rendererOutput.bufferedSeconds, block)
     }
 }
